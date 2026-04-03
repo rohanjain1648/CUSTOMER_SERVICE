@@ -1,0 +1,144 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Customer {
+  id          String   @id @default(cuid())
+  name        String
+  email       String   @unique
+  password    String
+  phone       String?
+  tags        String[]
+  riskScore   Float?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  // Relations
+  conversations Conversation[]
+  preferences   CustomerPreferences?
+  interactions  Interaction[]
+  
+  @@map("customers")
+}
+
+model CustomerPreferences {
+  id                String  @id @default(cuid())
+  customerId        String  @unique
+  language          String  @default("en")
+  timezone          String  @default("UTC")
+  communicationChannel String @default("chat")
+  notifications     Boolean @default(true)
+  
+  // Relations
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  
+  @@map("customer_preferences")
+}
+
+model Agent {
+  id                  String   @id @default(cuid())
+  name                String
+  email               String   @unique
+  password            String
+  role                AgentRole @default(AGENT)
+  isOnline            Boolean  @default(false)
+  skills              String[]
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  
+  // Relations
+  conversations       Conversation[]
+  
+  @@map("agents")
+}
+
+model Conversation {
+  id          String            @id @default(cuid())
+  customerId  String
+  agentId     String?
+  status      ConversationStatus @default(ACTIVE)
+  channel     Channel           @default(CHAT)
+  startedAt   DateTime          @default(now())
+  endedAt     DateTime?
+  metadata    Json?
+  
+  // Relations
+  customer    Customer @relation(fields: [customerId], references: [id])
+  agent       Agent?   @relation(fields: [agentId], references: [id])
+  messages    Message[]
+  
+  @@map("conversations")
+}
+
+model Message {
+  id             String      @id @default(cuid())
+  conversationId String
+  senderId       String
+  senderType     SenderType
+  content        String
+  timestamp      DateTime    @default(now())
+  metadata       Json?
+  
+  // Relations
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  
+  @@map("messages")
+}
+
+model Interaction {
+  id           String   @id @default(cuid())
+  customerId   String
+  type         String
+  data         Json
+  timestamp    DateTime @default(now())
+  
+  // Relations
+  customer     Customer @relation(fields: [customerId], references: [id])
+  
+  @@map("interactions")
+}
+
+model AnalyticsEvent {
+  id             String   @id @default(cuid())
+  type           String
+  customerId     String?
+  conversationId String?
+  data           Json
+  timestamp      DateTime @default(now())
+  
+  @@map("analytics_events")
+}
+
+// Enums
+enum AgentRole {
+  AGENT
+  SUPERVISOR
+  ADMIN
+}
+
+enum ConversationStatus {
+  ACTIVE
+  RESOLVED
+  ESCALATED
+  CLOSED
+}
+
+enum Channel {
+  CHAT
+  EMAIL
+  PHONE
+}
+
+enum SenderType {
+  CUSTOMER
+  AGENT
+  AI
+}
